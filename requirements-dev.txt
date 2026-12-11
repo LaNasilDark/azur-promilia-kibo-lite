@@ -1,0 +1,2 @@
+# Only for offline Lua collector tests. The desktop viewer has no pip dependencies.
+lupa==2.8

@@ -1,0 +1,67 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Kibo Lite snapshot v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "sequence", "sessionId", "generatedAtUnixMs", "sampleIntervalMs", "status", "context", "player", "targets", "observedCount", "pendingCount", "truncated", "maxTargets", "source", "positionKind", "error"],
+  "properties": {
+    "schemaVersion": {"const": 1},
+    "sequence": {"type": "integer", "minimum": 1},
+    "sessionId": {"type": ["string", "null"]},
+    "generatedAtUnixMs": {"type": ["integer", "null"], "minimum": 0},
+    "sampleIntervalMs": {"enum": [500, 1000]},
+    "status": {"enum": ["ready", "context_unavailable", "world_unavailable", "map_transition", "error", "stopped"]},
+    "context": {
+      "type": "object", "additionalProperties": false,
+      "required": ["accountToken", "mapId"],
+      "properties": {
+        "accountToken": {"type": ["string", "null"]},
+        "mapId": {"type": ["string", "null"]}
+      }
+    },
+    "player": {"anyOf": [{"$ref": "#/$defs/position"}, {"type": "null"}]},
+    "targets": {
+      "type": "array", "maxItems": 64,
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["worldMapId", "position", "consecutiveSamples"],
+        "properties": {
+          "worldMapId": {"type": "string", "pattern": "^[1-9][0-9]*$"},
+          "position": {"$ref": "#/$defs/position"},
+          "consecutiveSamples": {"type": "integer", "minimum": 2}
+        }
+      }
+    },
+    "observedCount": {"type": "integer", "minimum": 0, "maximum": 64},
+    "pendingCount": {"type": "integer", "minimum": 0, "maximum": 64},
+    "truncated": {"type": "boolean"},
+    "maxTargets": {"const": 64},
+    "source": {"const": "SpecialMonsterHudManager.m_MainScreenTipsTargets"},
+    "positionKind": {"const": "refresh_position"},
+    "error": {"type": ["string", "null"]}
+  },
+  "$defs": {
+    "position": {
+      "type": "object", "additionalProperties": false,
+      "required": ["x", "y", "z"],
+      "properties": {"x": {"type": "number"}, "y": {"type": "number"}, "z": {"type": "number"}}
+    }
+  },
+  "allOf": [
+    {
+      "if": {"properties": {"status": {"const": "ready"}}},
+      "then": {
+        "properties": {
+          "sessionId": {"type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"},
+          "context": {"properties": {
+            "accountToken": {"type": "string", "pattern": "^account-[1-9][0-9]*$"},
+            "mapId": {"type": "string", "pattern": "^[1-9][0-9]*$"}
+          }},
+          "player": {"$ref": "#/$defs/position"},
+          "error": {"type": "null"}
+        }
+      },
+      "else": {"properties": {"targets": {"maxItems": 0}}}
+    }
+  ]
+}
