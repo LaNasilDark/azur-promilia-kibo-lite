@@ -1,8 +1,16 @@
 # Kibo Lite collector — source only
 
-This is a minimal AzurLua module that reads the special-target HUD table already present in the client. It has not been installed or tested against a running game. The executable test suite uses only an in-memory mock adapter.
+This is a minimal AzurLua module that reads the special-target HUD table already present in the client. Live collection has been exercised in a Chinese-server client with AzurLua 0.2.19, including one real HUD-table entry parsed by the viewer core for distance and bearing. The entity at that refresh position and real-world measurement accuracy have not been confirmed. The executable test suite uses only an in-memory mock adapter.
 
 The collector contains no loader, injector, binary patch, network client, HUD/range write, AOI change, entity scan, or gameplay action. `g.invoke` is used only for metadata-backed getters, a local dictionary iterator, and `System.DateTime`/`System.Guid`. The target table is **not a guarantee that an entity exists or that every special target on the map has been received by the client**.
+
+## Live validation scope
+
+On 2026-12-12, a local Chinese-server client was started through its official launcher with AzurLua 0.2.19. Observations included native `LUA_READY`, module state `running`, actual snapshots with status `ready`, player coordinates updating during movement, and recovery to `ready` after `map_transition` and `world_unavailable`.
+
+The final 120-second sample contained 106 live samples, 72 player-position updates, and one map change. At most one real game HUD-table entry was captured and parsed by the viewer core for distance and bearing; a subsequent map change cleared it. An actual disable/enable cycle produced `stopped` with zero targets, followed by a new session and recovery to `ready`; the final snapshot had no error.
+
+This validates the observed collection and parsing path, not the presence of a live entity at the refresh position, its species, or whether it can be captured. No on-site distance/bearing accuracy measurement or manual confirmation of the target was performed. An empty list is not evidence that no special target exists elsewhere. Compatibility with other builds and main-thread cost have not been established by this check.
 
 ## Files and runtime contract
 
@@ -42,7 +50,7 @@ The module enumerates only `SpecialMonsterHudManager.m_MainScreenTipsTargets.Val
 
 An ID must occur in two consecutive samples with refresh positions no more than 1 metre apart to be emitted. A missing ID disappears immediately; a changed position restarts its count. This is a conservative transient filter, not proof that the entity spawned. Invalid/placeholder `(x=0,z=0)` positions are omitted. A dictionary iteration exception invalidates the entire sample instead of publishing partial success. Map/account/world changes clear the filter, and a callback gap over 2 seconds also resets it.
 
-The module does not retain world objects across callbacks. It caches class metadata only. `on_start` does not access the game adapter; the readiness check precedes all world/manager reads in `on_tick`. Large time deltas do not trigger catch-up enumeration bursts. Actual compatibility and main-thread cost must be evaluated separately if the user later authorizes installation.
+The module does not retain world objects across callbacks. It caches class metadata only. `on_start` does not access the game adapter; the readiness check precedes all world/manager reads in `on_tick`. Large time deltas do not trigger catch-up enumeration bursts. Compatibility beyond the observed client and main-thread cost require separate evaluation.
 
 ## API evidence
 
