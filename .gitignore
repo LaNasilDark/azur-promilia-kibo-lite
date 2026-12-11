@@ -56,9 +56,9 @@ htmlcov/
 *screenshot*.png
 *screenshot*.jpg
 *screenshot*.jpeg
-*��ͼ*.png
-*��ͼ*.jpg
-*��ͼ*.jpeg
+*截图*.png
+*截图*.jpg
+*截图*.jpeg
 *.tmp
 *.bak
 .env

@@ -73,7 +73,7 @@ class ViewerIntegrationTests(unittest.TestCase):
         return [self.viewer.tree.item(row, "values") for row in rows]
 
     def assert_not_live_label(self):
-        self.assertNotIn("ʵʱ����", self.viewer.status_label.cget("text"))
+        self.assertNotIn("实时快照", self.viewer.status_label.cget("text"))
 
     def test_current_snapshot_and_truncation(self):
         self.raw["truncated"] = True
@@ -81,10 +81,10 @@ class ViewerIntegrationTests(unittest.TestCase):
         self.refresh()
         self.assertFalse(self.viewer.demo.get())
         self.assertEqual(self.viewer.snapshot["status"], "live")
-        self.assertIn("ʵʱ����", self.viewer.status_label.cget("text"))
-        self.assertEqual(self.row_values()[0][:4], ("123", "50.0", "���� 37��", "+4.0"))
-        self.assertIn("�ض�", self.viewer.footer_label.cget("text"))
-        self.assertIn("�ض�", self.viewer.count_label.cget("text"))
+        self.assertIn("实时快照", self.viewer.status_label.cget("text"))
+        self.assertEqual(self.row_values()[0][:4], ("123", "50.0", "东北 37°", "+4.0"))
+        self.assertIn("截断", self.viewer.footer_label.cget("text"))
+        self.assertIn("截断", self.viewer.count_label.cget("text"))
 
     def test_demo_toggle_returns_to_real_source(self):
         self.write()
@@ -92,8 +92,8 @@ class ViewerIntegrationTests(unittest.TestCase):
         self.viewer.demo.set(True)
         self.viewer._mode_changed()
         self.assertEqual(self.viewer.snapshot["status"], "demo")
-        self.assertIn("ģ��", self.viewer.message_label.cget("text"))
-        self.assertIn("��ʾ", self.radar_text())
+        self.assertIn("模拟", self.viewer.message_label.cget("text"))
+        self.assertIn("演示", self.radar_text())
         self.assert_not_live_label()
         self.viewer.demo.set(False)
         self.viewer._mode_changed()
@@ -110,8 +110,8 @@ class ViewerIntegrationTests(unittest.TestCase):
         self.write(age=30)
         self.viewer.refresh()
         self.assertEqual(self.row_values()[0][0], "123")
-        self.assertIn("��ͣ", self.viewer.status_label.cget("text"))
-        self.assertIn("��ʵʱ", self.radar_text())
+        self.assertIn("暂停", self.viewer.status_label.cget("text"))
+        self.assertIn("非实时", self.radar_text())
         self.assert_not_live_label()
         self.viewer.refresh(manual=True)
         self.assertFalse(self.viewer.paused.get())
@@ -123,24 +123,24 @@ class ViewerIntegrationTests(unittest.TestCase):
         self.raw["player"] = None
         self.write()
         self.refresh()
-        self.assertEqual(self.row_values()[0][1:4], ("��", "��", "��"))
-        self.assertIn("�ȴ��������", self.radar_text())
+        self.assertEqual(self.row_values()[0][1:4], ("—", "—", "—"))
+        self.assertIn("等待玩家坐标", self.radar_text())
         target_dots = [item for item in self.viewer.canvas.find_all()
                        if any(tag.startswith("target-") for tag in self.viewer.canvas.gettags(item))]
         self.assertEqual(target_dots, [])
         self.raw["targets"] = []
         self.write()
         self.refresh()
-        self.assertIn("�ȴ��������", self.radar_text())
+        self.assertIn("等待玩家坐标", self.radar_text())
 
     def test_stale_is_explicit_and_retains_only_marked_cache(self):
         self.write(age=30)
         self.refresh()
         self.assertEqual(self.viewer.snapshot["status"], "stale")
-        self.assertIn("����", self.viewer.status_label.cget("text"))
-        self.assertIn("����", self.viewer.message_label.cget("text"))
-        self.assertIn("����", self.viewer.count_label.cget("text"))
-        self.assertIn("����", self.radar_text())
+        self.assertIn("过期", self.viewer.status_label.cget("text"))
+        self.assertIn("缓存", self.viewer.message_label.cget("text"))
+        self.assertIn("过期", self.viewer.count_label.cget("text"))
+        self.assertIn("过期", self.radar_text())
         self.assertEqual(len(self.row_values()), 1)
         self.assert_not_live_label()
 
@@ -171,7 +171,7 @@ class ViewerIntegrationTests(unittest.TestCase):
         self.refresh()
         self.assertFalse(self.viewer.demo.get())
         self.assertEqual(self.viewer.snapshot["status"], "demo")
-        self.assertIn("��ʾ", self.viewer.status_label.cget("text"))
+        self.assertIn("演示", self.viewer.status_label.cget("text"))
         self.assert_not_live_label()
 
     @unittest.skipUnless(sys.platform == "win32", "Windows-only invisible geometry check")
@@ -192,9 +192,9 @@ class ViewerIntegrationTests(unittest.TestCase):
                 self.root.geometry(geometry)
                 self.root.update()
                 self.viewer.footer_label.configure(
-                    text="����Դ��F:\\OneDrive_Files\\OneDrive - CUHK-Shenzhen\\onedrive_container"
+                    text="数据源：F:\\OneDrive_Files\\OneDrive - CUHK-Shenzhen\\onedrive_container"
                     "\\codex_files\\2026-12-12\\qing-wen\\outputs\\KiboLite\\state\\kibo.lite"
-                    "\\snapshot.json  ��  ����ѽضϣ�����ʾ�ͻ��˵�ǰ��֪Ŀ�ꡣ"
+                    "\\snapshot.json  ·  结果已截断，仅显示客户端当前已知目标。"
                 )
                 self.root.update()
                 origin_x, origin_y = self.root.winfo_rootx(), self.root.winfo_rooty()

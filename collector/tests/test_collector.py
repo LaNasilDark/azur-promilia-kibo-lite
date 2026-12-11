@@ -263,7 +263,7 @@ class CollectorTests(unittest.TestCase):
         self.assertEqual(target["id"], "1001")
         self.assertAlmostEqual(target["distance"], math.hypot(10, 28))
         self.assertEqual(target["height_delta"], 18)
-        self.assertEqual(target["direction"], "��")
+        self.assertEqual(target["direction"], "北")
         self.assertNotIn("123456789", json.dumps(live))
         self.assertNotIn("123456789", self.writes[-1])
 

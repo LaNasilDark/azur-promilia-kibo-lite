@@ -12,7 +12,7 @@ SCHEMA_VERSION = 1
 STALE_SECONDS = 5.0
 MAX_BYTES = 262144
 MAX_TARGETS = 64
-DIRECTIONS = ("��", "����", "��", "����", "��", "����", "��", "����")
+DIRECTIONS = ("北", "东北", "东", "东南", "南", "西南", "西", "西北")
 
 
 def _result(status: str, message: str, path: str = "") -> dict[str, Any]:
@@ -23,44 +23,44 @@ def _result(status: str, message: str, path: str = "") -> dict[str, Any]:
 
 def _number(value: Any) -> float:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
-        raise ValueError("�������������")
+        raise ValueError("坐标必须是数字")
     value = float(value)
     if not math.isfinite(value) or abs(value) > 1e9:
-        raise ValueError("���곬����Ч��Χ")
+        raise ValueError("坐标超出有效范围")
     return value
 
 
 def _point(value: Any) -> dict[str, float]:
     if not isinstance(value, dict):
-        raise ValueError("�������ȱʧ")
+        raise ValueError("坐标对象缺失")
     return {axis: _number(value.get(axis)) for axis in ("x", "y", "z")}
 
 
 def _identifier(value: Any, label: str) -> str:
     if isinstance(value, bool) or not isinstance(value, (str, int)):
-        raise ValueError(f"{label}ȱʧ")
+        raise ValueError(f"{label}缺失")
     text = str(value).strip()
     if not text or len(text) > 128 or any(ord(c) < 32 for c in text):
-        raise ValueError(f"{label}��Ч")
+        raise ValueError(f"{label}无效")
     return text
 
 
 def bearing_label(bearing: float | None) -> str:
     if bearing is None:
-        return "��"
+        return "—"
     return DIRECTIONS[int((bearing + 22.5) // 45) % 8]
 
 
 def _target(raw: Any, player: dict | None) -> dict:
     if not isinstance(raw, dict):
-        raise ValueError("Ŀ����Ŀ��ʽ����")
-    target_id = _identifier(raw.get("worldMapId"), "Ŀ�� ID")
+        raise ValueError("目标条目格式错误")
+    target_id = _identifier(raw.get("worldMapId"), "目标 ID")
     point = _point(raw.get("position"))
     count = raw.get("consecutiveSamples")
     if isinstance(count, bool) or not isinstance(count, int) or count < 2:
-        raise ValueError("Ŀ����δͨ����������ȷ��")
+        raise ValueError("目标尚未通过连续采样确认")
     target = dict(id=target_id, **point, distance=None, bearing=None,
-                  height_delta=None, direction="��")
+                  height_delta=None, direction="—")
     if player is not None:
         dx, dz = point["x"] - player["x"], point["z"] - player["z"]
         target["distance"] = math.hypot(dx, dz)
@@ -86,15 +86,15 @@ def resolve_snapshot(path: str | os.PathLike | None) -> Path | None:
 
 def _freshness(raw: dict, mtime: float, clock: float) -> tuple[float, float]:
     if mtime - clock > 30:
-        raise ValueError("�ļ�ʱ����δ��������ϵͳʱ��")
+        raise ValueError("文件时间在未来，请检查系统时钟")
     age, updated = clock - mtime, mtime
     generated = raw.get("generatedAtUnixMs")
     if generated is not None:
         stamp = float(generated) / 1000 if isinstance(generated, (int, float)) and not isinstance(generated, bool) else None
         if stamp is None or not math.isfinite(stamp) or stamp <= 0:
-            raise ValueError("�ɼ�ʱ���ʽ����")
+            raise ValueError("采集时间格式错误")
         if stamp - clock > 30:
-            raise ValueError("�ɼ�ʱ����δ��������ϵͳʱ��")
+            raise ValueError("采集时间在未来，请检查系统时钟")
         age, updated = max(age, clock - stamp), stamp
     return age, updated
 
@@ -110,71 +110,71 @@ def load_snapshot(path: str | os.PathLike | None, now: float | None = None) -> d
     try:
         location = resolve_snapshot(path)
     except (OSError, ValueError, TypeError):
-        return _result("invalid", "����·����Ч��������ѡ��")
+        return _result("invalid", "数据路径无效，请重新选择。")
     if location is None:
-        return _result("disconnected", "��ѡ��ɼ��ű��� snapshot.json ��״̬Ŀ¼��")
+        return _result("disconnected", "请选择采集脚本的 snapshot.json 或状态目录。")
     source = str(location)
     try:
         before = location.stat()
         if before.st_size > MAX_BYTES:
-            raise ValueError("״̬�ļ�����")
+            raise ValueError("状态文件过大")
         with location.open("rb") as stream:
             body = stream.read(MAX_BYTES + 1)
         after = location.stat()
         if len(body) > MAX_BYTES:
-            raise ValueError("״̬�ļ�����")
+            raise ValueError("状态文件过大")
         if (before.st_size, before.st_mtime_ns) != (after.st_size, after.st_mtime_ns):
-            return _result("loading", "״̬�ļ����ڸ��£��ȴ���һ�β�����", source)
+            return _result("loading", "状态文件正在更新，等待下一次采样。", source)
         raw = json.loads(body.decode("utf-8-sig"))
         if not isinstance(raw, dict) or type(raw.get("schemaVersion")) is not int or raw["schemaVersion"] != SCHEMA_VERSION:
-            raise ValueError("��֧�ֵ�״̬��ʽ����Ҫ KiboLite schemaVersion 1")
+            raise ValueError("不支持的状态格式，需要 KiboLite schemaVersion 1")
         state = raw.get("status")
         if state not in {"ready", "context_unavailable", "world_unavailable", "map_transition", "error", "stopped"}:
-            raise ValueError("δ֪�ɼ�״̬")
+            raise ValueError("未知采集状态")
         age, updated = _freshness(raw, after.st_mtime, clock)
         if state != "ready":
-            labels = {"context_unavailable": "�ȴ���ɫ�͵�ͼ��Ϣ��", "world_unavailable": "�ȴ���������硣",
-                      "map_transition": "�����л���ͼ���ȴ��ȶ����ݡ�", "error": "�ɼ��ű�����ʧ�ܣ���鿴��������־��",
-                      "stopped": "�ɼ��ű���ֹͣ��"}
+            labels = {"context_unavailable": "等待角色和地图信息。", "world_unavailable": "等待进入大世界。",
+                      "map_transition": "正在切换地图，等待稳定数据。", "error": "采集脚本读数失败，请查看加载器日志。",
+                      "stopped": "采集脚本已停止。"}
             result = _result("invalid" if state == "error" else "disconnected" if state == "stopped" else "loading", labels[state], source)
             if age > STALE_SECONDS and state != "stopped":
-                result.update(status="stale", message="�ɼ��ѳ��� 5 ��δ���£���һ״̬��" + labels[state])
+                result.update(status="stale", message="采集已超过 5 秒未更新；上一状态：" + labels[state])
             result["updated_at"] = updated
             return result
-        session = _identifier(raw.get("sessionId"), "�Ự")
+        session = _identifier(raw.get("sessionId"), "会话")
         context = raw.get("context")
         if not isinstance(context, dict):
-            raise ValueError("��ͼ������ȱʧ")
-        scene = _identifier(context.get("mapId"), "��ͼ")
-        account_token = _identifier(context.get("accountToken"), "�Ự�˺ű��")
+            raise ValueError("地图上下文缺失")
+        scene = _identifier(context.get("mapId"), "地图")
+        account_token = _identifier(context.get("accountToken"), "会话账号标记")
         player = None if raw.get("player") is None else _point(raw["player"])
         entries = raw.get("targets")
         if not isinstance(entries, list) or len(entries) > MAX_TARGETS:
-            raise ValueError("Ŀ���б���ʽ��������Ч")
+            raise ValueError("目标列表格式或数量无效")
         targets = [_target(entry, player) for entry in entries]
         if len({target["id"] for target in targets}) != len(targets):
-            raise ValueError("Ŀ�� ID �ظ�")
+            raise ValueError("目标 ID 重复")
         targets.sort(key=lambda target: (target["distance"] is None, target["distance"] or 0, target["id"]))
         if type(raw.get("truncated", False)) is not bool:
-            raise ValueError("�ضϱ�־��Ч")
+            raise ValueError("截断标志无效")
         # Demo fixtures cannot be mistaken for live data even if copied today.
         status = "demo" if raw.get("demo") is True else "stale" if age > STALE_SECONDS else "live"
-        message = ("��ʾ���ݣ������Ե�ǰ��Ϸ��" if status == "demo" else
-                   "�ɼ��ѳ��� 5 ��δ���£������Ǿɿ��գ�������Ŀ���Դ��ڡ�" if status == "stale" else
-                   "�ɼ�����������ʾ�ͻ��˵�ǰ��֪������Ŀ�ꡣ")
+        message = ("演示数据，不来自当前游戏。" if status == "demo" else
+                   "采集已超过 5 秒未更新；下列是旧快照，不代表目标仍存在。" if status == "stale" else
+                   "采集正常；仅显示客户端当前已知的特殊目标。")
         if player is None:
-            message += " �ȴ�������꣬�ݲ�������롣"
+            message += " 等待玩家坐标，暂不计算距离。"
         result = _result(status, message, source)
         result.update(updated_at=updated, session_id=session, scene_id=scene,
                       context_key=(session, account_token, scene), player=player,
                       targets=targets, truncated=raw.get("truncated", False))
         return result
     except FileNotFoundError:
-        return _result("disconnected", "��δ�ҵ�״̬�ļ�����ȷ�ϲɼ�ģ�������ò���������硣", source)
+        return _result("disconnected", "尚未找到状态文件，请确认采集模块已启用并进入大世界。", source)
     except PermissionError:
-        return _result("invalid", "�޷���ȡ״̬�ļ��������ļ�����Ȩ�ޡ�", source)
+        return _result("invalid", "无法读取状态文件，请检查文件访问权限。", source)
     except (OSError, UnicodeError, ValueError, TypeError, OverflowError) as error:
-        return _result("invalid", f"״̬�ļ��ݲ����ã�{error}", source)
+        return _result("invalid", f"状态文件暂不可用：{error}", source)
 
 
 def demo_snapshot() -> dict:
@@ -183,7 +183,7 @@ def demo_snapshot() -> dict:
     targets = [_target(dict(worldMapId=str(900001 + i), position=dict(zip(("x", "y", "z"), pos)), consecutiveSamples=2), player)
                for i, pos in enumerate(positions)]
     targets.sort(key=lambda target: target["distance"])
-    result = _result("demo", "��ʾ���ݣ������Ե�ǰ��Ϸ���ر���ʾ��ѡ����ʵ״̬Ŀ¼��")
+    result = _result("demo", "演示数据，不来自当前游戏；关闭演示后选择真实状态目录。")
     result.update(updated_at=time.time(), scene_id="DEMO", session_id="demo", context_key=("demo", "demo", "DEMO"),
                   player=player, targets=targets)
     return result

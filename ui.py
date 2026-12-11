@@ -21,12 +21,12 @@ MUTED = "#9aaac2"
 GRID = "#34445c"
 ACCENT = "#65dfc5"
 STATUS = {
-    "live": ("ʵʱ����", ACCENT),
-    "stale": ("�����ѹ���", "#efbd71"),
-    "loading": ("����������", "#8eb9ff"),
-    "disconnected": ("δ����", MUTED),
-    "invalid": ("������Ч", "#ff929c"),
-    "demo": ("��ʾ����", "#c3a0ff"),
+    "live": ("实时快照", ACCENT),
+    "stale": ("数据已过期", "#efbd71"),
+    "loading": ("场景加载中", "#8eb9ff"),
+    "disconnected": ("未连接", MUTED),
+    "invalid": ("数据无效", "#ff929c"),
+    "demo": ("演示数据", "#c3a0ff"),
 }
 
 
@@ -42,22 +42,22 @@ def number(value: Any) -> float | None:
 def metric(value: Any, suffix: str = "", signed: bool = False) -> str:
     result = number(value)
     if result is None:
-        return "��"
+        return "—"
     return f"{result:+.1f}{suffix}" if signed else f"{result:.1f}{suffix}"
 
 
 def bearing_label(value: Any) -> str:
     degrees = number(value)
     if degrees is None:
-        return "��"
+        return "—"
     degrees %= 360
-    direction = ("��", "����", "��", "����", "��", "����", "��", "����")
-    return f"{direction[int((degrees + 22.5) // 45) % 8]} {degrees:.0f}��"
+    direction = ("北", "东北", "东", "东南", "南", "西南", "西", "西北")
+    return f"{direction[int((degrees + 22.5) // 45) % 8]} {degrees:.0f}°"
 
 
 def timestamp_label(value: Any) -> str:
     if value is None or value == "":
-        return "��"
+        return "—"
     try:
         if isinstance(value, (int, float)):
             stamp = datetime.fromtimestamp(value).astimezone()
@@ -76,14 +76,14 @@ class KiboViewer:
 
     def __init__(self, root: tk.Tk, source: str = "") -> None:
         self.root = root
-        self.root.title("�沨�״� �� ���ղ鿴��")
+        self.root.title("奇波雷达 · 快照查看器")
         self.root.geometry("1180x740")
         self.root.minsize(940, 620)
         self.root.configure(bg=BG)
         self.source = tk.StringVar(value=source)
         self.demo = tk.BooleanVar(value=False)
         self.paused = tk.BooleanVar(value=False)
-        self.radius = tk.StringVar(value="�Զ�")
+        self.radius = tk.StringVar(value="自动")
         self.snapshot: dict[str, Any] = {}
         self.target_rows: dict[str, dict[str, Any]] = {}
         self.selected_id: str | None = None
@@ -141,8 +141,8 @@ class KiboViewer:
         self.root.rowconfigure(3, weight=1)
         header = ttk.Frame(self.root, padding=(22, 18, 22, 10))
         header.grid(row=0, column=0, sticky="ew")
-        ttk.Label(header, text="�沨�״�", font=("Microsoft YaHei UI", 20, "bold")).pack(side="left")
-        ttk.Label(header, text="���ؿ��� �� ֻ���鿴", style="Muted.TLabel").pack(side="left", padx=18, pady=(7, 0))
+        ttk.Label(header, text="奇波雷达", font=("Microsoft YaHei UI", 20, "bold")).pack(side="left")
+        ttk.Label(header, text="本地快照 · 只读查看", style="Muted.TLabel").pack(side="left", padx=18, pady=(7, 0))
 
         controls = ttk.Frame(self.root, padding=(22, 0, 22, 12))
         controls.grid(row=1, column=0, sticky="ew")
@@ -150,28 +150,28 @@ class KiboViewer:
         self.path_entry = ttk.Entry(controls, textvariable=self.source)
         self.path_entry.grid(row=0, column=0, sticky="ew", padx=(0, 8))
         self.path_entry.bind("<Return>", lambda _event: self._source_changed())
-        ttk.Button(controls, text="ѡ��״̬Ŀ¼", command=self.choose_directory).grid(row=0, column=1, padx=(0, 8))
-        ttk.Button(controls, text="ѡ������ļ�", command=self.choose_file).grid(row=0, column=2, padx=(0, 8))
-        ttk.Button(controls, text="ˢ�� F5", command=lambda: self.refresh(manual=True)).grid(row=0, column=3)
+        ttk.Button(controls, text="选择状态目录", command=self.choose_directory).grid(row=0, column=1, padx=(0, 8))
+        ttk.Button(controls, text="选择快照文件", command=self.choose_file).grid(row=0, column=2, padx=(0, 8))
+        ttk.Button(controls, text="刷新 F5", command=lambda: self.refresh(manual=True)).grid(row=0, column=3)
         toggles = ttk.Frame(controls)
         toggles.grid(row=1, column=0, columnspan=4, sticky="ew", pady=(7, 0))
-        ttk.Checkbutton(toggles, text="��ʾģʽ", variable=self.demo,
+        ttk.Checkbutton(toggles, text="演示模式", variable=self.demo,
                         command=self._mode_changed).pack(side="left")
-        ttk.Checkbutton(toggles, text="��ͣ��ʾ", variable=self.paused,
+        ttk.Checkbutton(toggles, text="暂停显示", variable=self.paused,
                         command=self._pause_changed).pack(side="left", padx=(16, 0))
-        ttk.Label(toggles, text="ÿ���ȡһ�Σ������޸���Ϸ����ա�",
+        ttk.Label(toggles, text="每秒读取一次；不会修改游戏或快照。",
                   style="Muted.TLabel").pack(side="right")
 
         status_panel = ttk.Frame(self.root, style="Panel.TFrame", padding=(16, 12))
         status_panel.grid(row=2, column=0, sticky="ew", padx=22, pady=(0, 14))
         status_panel.columnconfigure(1, weight=1)
-        self.status_label = tk.Label(status_panel, text="�� δ����", bg=PANEL,
+        self.status_label = tk.Label(status_panel, text="● 未连接", bg=PANEL,
                                      fg=MUTED, anchor="w",
                                      font=("Microsoft YaHei UI", 12, "bold"))
         self.status_label.grid(row=0, column=0, sticky="nw", padx=(20, 24))
-        self.message_label = ttk.Label(status_panel, style="Panel.TLabel", text="��ѡ��״̬Ŀ¼�� snapshot.json��", wraplength=850)
+        self.message_label = ttk.Label(status_panel, style="Panel.TLabel", text="请选择状态目录或 snapshot.json。", wraplength=850)
         self.message_label.grid(row=0, column=1, sticky="ew")
-        self.meta_label = ttk.Label(status_panel, style="PanelMuted.TLabel", text="����ʱ�� ��    ���� ��    �Ự ��")
+        self.meta_label = ttk.Label(status_panel, style="PanelMuted.TLabel", text="更新时间 —    场景 —    会话 —")
         self.meta_label.grid(row=1, column=0, columnspan=2, sticky="ew", pady=(8, 0), padx=(20, 0))
 
         content = ttk.Frame(self.root)
@@ -186,10 +186,10 @@ class KiboViewer:
         radar_panel.rowconfigure(1, weight=1)
         radar_controls = ttk.Frame(radar_panel, style="Panel.TFrame")
         radar_controls.grid(row=0, column=0, sticky="ew")
-        ttk.Label(radar_controls, text="ƽ���״�", style="Panel.TLabel",
+        ttk.Label(radar_controls, text="平面雷达", style="Panel.TLabel",
                   font=("Microsoft YaHei UI", 11, "bold")).pack(side="left")
         radius_box = ttk.Combobox(radar_controls, textvariable=self.radius,
-                                 values=("�Զ�", "50 m", "100 m", "250 m", "500 m", "1000 m", "5000 m"),
+                                 values=("自动", "50 m", "100 m", "250 m", "500 m", "1000 m", "5000 m"),
                                  state="readonly", width=9)
         radius_box.pack(side="right")
         radius_box.bind("<<ComboboxSelected>>", lambda _event: self._draw_radar())
@@ -198,10 +198,10 @@ class KiboViewer:
         self.canvas.grid(row=1, column=0, sticky="nsew", pady=(8, 0))
         self.canvas.bind("<Configure>", lambda _event: self._draw_radar())
         self.canvas.bind("<Button-1>", self._radar_click)
-        self.radar_note = ttk.Label(radar_panel, text="�Ϸ� +Z / �ҷ� +X\n��λ�������������ᣬ��������ɫ����",
+        self.radar_note = ttk.Label(radar_panel, text="上方 +Z / 右方 +X\n方位基于世界坐标轴，不代表角色朝向。",
                                     style="PanelMuted.TLabel", wraplength=290, justify="left")
         self.radar_note.grid(row=2, column=0, sticky="ew", pady=(6, 0))
-        self.player_label = ttk.Label(radar_panel, text="�������\nX ��   Y ��   Z ��",
+        self.player_label = ttk.Label(radar_panel, text="玩家坐标\nX —   Y —   Z —",
                                      style="PanelMuted.TLabel", wraplength=290, justify="left")
         self.player_label.grid(row=3, column=0, sticky="ew", pady=(14, 0))
 
@@ -209,15 +209,15 @@ class KiboViewer:
         list_panel.grid(row=0, column=1, sticky="nsew")
         list_panel.columnconfigure(0, weight=1)
         list_panel.rowconfigure(1, weight=1)
-        self.count_label = ttk.Label(list_panel, text="Ŀ�� 0", style="Panel.TLabel",
+        self.count_label = ttk.Label(list_panel, text="目标 0", style="Panel.TLabel",
                                     font=("Microsoft YaHei UI", 11, "bold"))
         self.count_label.grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 12))
         columns = ("id", "distance", "bearing", "height", "x", "y", "z")
         self.tree = ttk.Treeview(list_panel, columns=columns, show="headings",
                                 selectmode="browse")
         for key, title, width in (
-            ("id", "Ŀ�� ID", 150), ("distance", "���� / m", 80),
-            ("bearing", "��λ", 100), ("height", "�߲� / m", 80),
+            ("id", "目标 ID", 150), ("distance", "距离 / m", 80),
+            ("bearing", "方位", 100), ("height", "高差 / m", 80),
             ("x", "X", 80), ("y", "Y", 80), ("z", "Z", 80),
         ):
             self.tree.heading(key, text=title)
@@ -234,11 +234,11 @@ class KiboViewer:
         self.tree.tag_configure("stale", foreground="#a3aab7")
         self.tree.tag_configure("demo", foreground="#d2b9ff")
         self.tree.bind("<<TreeviewSelect>>", self._selection_changed)
-        self.detail_label = ttk.Label(list_panel, text="����ʾ�����ṩ��Ŀ�ꣻ���Ʋ����ơ����״̬��ȫͼ���ǡ�",
+        self.detail_label = ttk.Label(list_panel, text="仅显示快照提供的目标；不推测名称、存活状态或全图覆盖。",
                                      style="PanelMuted.TLabel", wraplength=620)
         self.detail_label.grid(row=3, column=0, columnspan=2, sticky="ew", pady=(10, 0))
         self.footer_label = ttk.Label(self.root,
-                                     text="�ȴ�����Դ����ʾģʽĬ�Ϲرա�",
+                                     text="等待数据源。演示模式默认关闭。",
                                      style="Muted.TLabel", padding=(22, 12, 22, 16), wraplength=1120)
         self.footer_label.grid(row=4, column=0, sticky="ew")
         for label in (self.message_label, self.meta_label, self.detail_label, self.footer_label):
@@ -253,14 +253,14 @@ class KiboViewer:
             event.widget.configure(wraplength=wrap)
 
     def choose_directory(self) -> None:
-        selected = filedialog.askdirectory(parent=self.root, title="ѡ����� snapshot.json ��״̬Ŀ¼")
+        selected = filedialog.askdirectory(parent=self.root, title="选择包含 snapshot.json 的状态目录")
         if selected:
             self.source.set(selected)
             self._source_changed()
 
     def choose_file(self) -> None:
-        selected = filedialog.askopenfilename(parent=self.root, title="ѡ������ļ�",
-                                              filetypes=[("JSON ����", "*.json"), ("�����ļ�", "*.*")])
+        selected = filedialog.askopenfilename(parent=self.root, title="选择快照文件",
+                                              filetypes=[("JSON 快照", "*.json"), ("所有文件", "*.*")])
         if selected:
             self.source.set(selected)
             self._source_changed()
@@ -302,14 +302,14 @@ class KiboViewer:
             elif self.source.get().strip():
                 snapshot = load_snapshot(str(Path(self.source.get().strip()).expanduser()))
             else:
-                snapshot = {"status": "disconnected", "message": "��ѡ��ɼ�����״̬Ŀ¼�� snapshot.json��", "targets": []}
+                snapshot = {"status": "disconnected", "message": "请选择采集器的状态目录或 snapshot.json。", "targets": []}
             if not isinstance(snapshot, dict):
-                raise ValueError("���ݶ�ȡ��δ���ؿ��ն���")
+                raise ValueError("数据读取器未返回快照对象")
             if snapshot.get("status") not in STATUS:
-                raise ValueError("����״̬�޷�ʶ��")
+                raise ValueError("快照状态无法识别")
             self.snapshot = snapshot
         except Exception as exc:
-            self.snapshot = {"status": "invalid", "message": f"��ȡʧ�ܣ�{str(exc)[:220]}", "targets": []}
+            self.snapshot = {"status": "invalid", "message": f"读取失败：{str(exc)[:220]}", "targets": []}
         self._render_status()
         self._render_targets()
         self._draw_radar()
@@ -320,28 +320,28 @@ class KiboViewer:
         label, color = STATUS.get(status, STATUS["invalid"])
         message = str(snap.get("message") or "")
         if self.paused.get():
-            label, color = "��ʾ����ͣ", "#efbd71"
-            message = "��ǰ�����Ѷ��ᣬ������ʵʱ״̬��ȡ����ͣ��ˢ�¿����¶�ȡ��"
+            label, color = "显示已暂停", "#efbd71"
+            message = "当前画面已冻结，不代表实时状态。取消暂停或刷新可重新读取。"
         elif status == "live":
-            message = message or "������ʾ���ڿ��գ�Ŀ���Ƿ��Դ�������Ϸʵ��״̬Ϊ׼��"
+            message = message or "正在显示近期快照；目标是否仍存在以游戏实际状态为准。"
         elif status == "stale":
-            message = f"������գ�Ŀ������λ��δ��֤��{message}"
+            message = f"缓存快照，目标存活与位置未验证。{message}"
         elif status == "demo":
-            message = "��������ʾ���棬ȫ��Ϊģ�����ݣ��뵱ǰ��Ϸ�޹ء�"
+            message = "仅用于演示界面，全部为模拟数据，与当前游戏无关。"
         elif status == "loading":
-            message = f"������δ������������Ŀ����Ϊ��ǰĿ�ꡣ{message}"
-        self.status_label.configure(text=f"�� {label}", fg=color)
+            message = f"场景尚未就绪，不将旧目标视为当前目标。{message}"
+        self.status_label.configure(text=f"● {label}", fg=color)
         self.message_label.configure(text=message)
-        scene = str(snap.get("scene_id") or "��")[:64]
-        session = str(snap.get("session_id") or "��")[:64]
-        self.meta_label.configure(text=f"����ʱ�� {timestamp_label(snap.get('updated_at'))}    ���� {scene}    �Ự {session}")
-        source = str(snap.get("source_path") or self.source.get() or "��δѡ��")
+        scene = str(snap.get("scene_id") or "—")[:64]
+        session = str(snap.get("session_id") or "—")[:64]
+        self.meta_label.configure(text=f"更新时间 {timestamp_label(snap.get('updated_at'))}    场景 {scene}    会话 {session}")
+        source = str(snap.get("source_path") or self.source.get() or "尚未选择")
         if status == "demo":
-            source = "��ʾ���� �� ����ȡ��Ϸ"
-        tail = "  ��  �ɼ�����ѽضϣ��б������������ϡ�" if snap.get("truncated") else ""
-        self.footer_label.configure(text=f"����Դ��{source}{tail}")
+            source = "演示数据 · 不读取游戏"
+        tail = "  ·  采集结果已截断，列表并非完整集合。" if snap.get("truncated") else ""
+        self.footer_label.configure(text=f"数据源：{source}{tail}")
         player = snap.get("player") if isinstance(snap.get("player"), dict) else {}
-        self.player_label.configure(text=f"�������\nX {metric(player.get('x'))}   Y {metric(player.get('y'))}   Z {metric(player.get('z'))}")
+        self.player_label.configure(text=f"玩家坐标\nX {metric(player.get('x'))}   Y {metric(player.get('y'))}   Z {metric(player.get('z'))}")
 
     def _visible_targets(self) -> list[dict[str, Any]]:
         if self.snapshot.get("status") not in ("live", "stale", "demo"):
@@ -360,7 +360,7 @@ class KiboViewer:
             tags = ["odd" if index % 2 else "even"]
             if status in ("stale", "demo"):
                 tags.append(str(status))
-            target_id = str(target.get("id", "��"))
+            target_id = str(target.get("id", "—"))
             self.tree.insert("", "end", iid=iid, values=(
                 target_id, metric(target.get("distance")), bearing_label(target.get("bearing")),
                 metric(target.get("height_delta"), signed=True),
@@ -369,23 +369,23 @@ class KiboViewer:
             self.target_rows[iid] = target
             if self.selected_id == target_id:
                 selected_iid = iid
-        qualifiers = {"demo": " �� ��ʾ", "stale": " �� ���ڻ���"}
-        label = f"Ŀ�� {len(targets)}{qualifiers.get(str(status), '')}"
+        qualifiers = {"demo": " · 演示", "stale": " · 过期缓存"}
+        label = f"目标 {len(targets)}{qualifiers.get(str(status), '')}"
         if self.snapshot.get("truncated"):
-            label += " �� ����ѽض�"
+            label += " · 结果已截断"
         self.count_label.configure(text=label)
         if selected_iid:
             self.tree.selection_set(selected_iid)
         else:
             self.selected_id = None
-            self.detail_label.configure(text="����ʾ�����ṩ��Ŀ�ꣻ���Ʋ����ơ����״̬��ȫͼ���ǡ�")
+            self.detail_label.configure(text="仅显示快照提供的目标；不推测名称、存活状态或全图覆盖。")
 
     def _selection_changed(self, _event: Any = None) -> None:
         selection = self.tree.selection()
         target = self.target_rows.get(selection[0]) if selection else None
         if target:
-            self.selected_id = str(target.get("id", "��"))
-            self.detail_label.configure(text=f"��ѡ ID��{self.selected_id}    ���� {metric(target.get('distance'), ' m')}    �߲� {metric(target.get('height_delta'), ' m', signed=True)}")
+            self.selected_id = str(target.get("id", "—"))
+            self.detail_label.configure(text=f"已选 ID：{self.selected_id}    距离 {metric(target.get('distance'), ' m')}    高差 {metric(target.get('height_delta'), ' m', signed=True)}")
         self._draw_radar()
 
     def _radar_click(self, event: tk.Event) -> None:
@@ -414,7 +414,7 @@ class KiboViewer:
                 tx, tz = number(target.get("x")), number(target.get("z"))
                 if tx is not None and tz is not None:
                     valid.append((iid, target, tx - px, tz - pz))
-        if self.radius.get() == "�Զ�":
+        if self.radius.get() == "自动":
             furthest = max((math.hypot(dx, dz) for _, _, dx, dz in valid), default=0)
             candidates = (50, 100, 250, 500, 1000, 2500, 5000, 10000)
             range_m = next((value for value in candidates if value >= furthest * 1.1),
@@ -427,9 +427,9 @@ class KiboViewer:
                                cy + radius_px, outline=GRID, dash=(2, 4) if scale < 1 else ())
         canvas.create_line(cx - drawing_radius, cy, cx + drawing_radius, cy, fill=GRID)
         canvas.create_line(cx, cy - drawing_radius, cx, cy + drawing_radius, fill=GRID)
-        canvas.create_text(cx, cy - drawing_radius - 18, text="+Z / ��", fill=MUTED, font=("Microsoft YaHei UI", 9))
+        canvas.create_text(cx, cy - drawing_radius - 18, text="+Z / 北", fill=MUTED, font=("Microsoft YaHei UI", 9))
         canvas.create_text(cx + drawing_radius + 14, cy, text="+X", fill=MUTED, font=("Microsoft YaHei UI", 8))
-        canvas.create_text(cx, cy + drawing_radius + 18, text=f"�뾶 {range_m:g} m", fill=MUTED, font=("Microsoft YaHei UI", 9))
+        canvas.create_text(cx, cy + drawing_radius + 18, text=f"半径 {range_m:g} m", fill=MUTED, font=("Microsoft YaHei UI", 9))
         if px is not None and pz is not None:
             canvas.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill=TEXT, outline=PANEL, width=2)
         status = str(self.snapshot.get("status", "disconnected"))
@@ -440,7 +440,7 @@ class KiboViewer:
                 outside += 1
                 continue
             x, y = cx + dx / range_m * drawing_radius, cy - dz / range_m * drawing_radius
-            selected = str(target.get("id", "��")) == self.selected_id
+            selected = str(target.get("id", "—")) == self.selected_id
             size = 5 if selected else 3.5
             if selected:
                 canvas.create_oval(x - 9, y - 9, x + 9, y + 9,
@@ -449,25 +449,25 @@ class KiboViewer:
                                fill=dot_color, outline=PANEL, tags=(iid,))
         banner = ""
         if self.paused.get():
-            banner = "��������ͣ �� ��ʵʱ"
+            banner = "画面已暂停 · 非实时"
         elif status == "demo":
-            banner = "��ʾ �� ģ��Ŀ��"
+            banner = "演示 · 模拟目标"
         elif status == "stale":
-            banner = "���ڻ��� �� λ��δ��֤"
+            banner = "过期缓存 · 位置未验证"
         elif status not in ("live",):
             banner = STATUS.get(status, STATUS["invalid"])[0]
         elif px is None or pz is None:
-            banner = "�ȴ��������"
+            banner = "等待玩家坐标"
         elif not targets:
-            banner = "���ο���û��Ŀ��"
+            banner = "本次快照没有目标"
         elif not valid:
-            banner = "Ŀ�����겻����"
+            banner = "目标坐标不可用"
         if banner:
             canvas.create_rectangle(8, 6, width - 8, 30, fill=PANEL_ALT, outline="")
             canvas.create_text(cx, 18, text=banner, fill=dot_color,
                                font=("Microsoft YaHei UI", 9, "bold"))
-        extra = f"\n{outside} ��Ŀ�곬����ǰ�״�뾶�������б��С�" if outside else ""
-        self.radar_note.configure(text="�Ϸ� +Z / �ҷ� +X\n��λ�������������ᣬ��������ɫ����" + extra)
+        extra = f"\n{outside} 个目标超出当前雷达半径，仍在列表中。" if outside else ""
+        self.radar_note.configure(text="上方 +Z / 右方 +X\n方位基于世界坐标轴，不代表角色朝向。" + extra)
 
     def close(self) -> None:
         if self.timer is not None:
@@ -477,9 +477,9 @@ class KiboViewer:
 
 
 def main(argv: list[str] | None = None) -> None:
-    parser = argparse.ArgumentParser(description="ֻ���鿴�����沨���գ������ӻ��޸���Ϸ��")
-    parser.add_argument("--path", default="", help="״̬Ŀ¼�� snapshot.json ��·��")
-    parser.add_argument("--demo", action="store_true", help="����ʱ��ʾ��ȷ��ǵ�ģ�����ݣ�Ĭ�Ϲر�")
+    parser = argparse.ArgumentParser(description="只读查看本地奇波快照，不连接或修改游戏。")
+    parser.add_argument("--path", default="", help="状态目录或 snapshot.json 的路径")
+    parser.add_argument("--demo", action="store_true", help="启动时显示明确标记的模拟数据；默认关闭")
     args = parser.parse_args(argv)
     root = tk.Tk()
     viewer = KiboViewer(root, args.path)

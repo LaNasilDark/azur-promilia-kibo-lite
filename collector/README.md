@@ -1,4 +1,4 @@
-# Kibo Lite collector �� source only
+# Kibo Lite collector — source only
 
 This is a minimal AzurLua module that reads the special-target HUD table already present in the client. It has not been installed or tested against a running game. The executable test suite uses only an in-memory mock adapter.
 

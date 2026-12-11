@@ -34,7 +34,7 @@ class SnapshotTests(unittest.TestCase):
         target = result["targets"][0]
         self.assertEqual(target["distance"], 50)
         self.assertEqual(target["height_delta"], 4)
-        self.assertEqual(target["direction"], "����")
+        self.assertEqual(target["direction"], "东北")
 
     def test_stale_keeps_only_explicitly_old_snapshot(self):
         result = self.write(age=6)
@@ -118,7 +118,7 @@ class SnapshotTests(unittest.TestCase):
         self.assertEqual(load_snapshot(self.path.parent, self.now)["status"], "live")
 
     def test_direction_boundaries(self):
-        self.assertEqual([bearing_label(x) for x in (0, 90, 180, 270, 359)], ["��", "��", "��", "��", "��"])
+        self.assertEqual([bearing_label(x) for x in (0, 90, 180, 270, 359)], ["北", "东", "南", "西", "北"])
 
     def test_future_clock_and_invalid_schema(self):
         self.assertEqual(self.write(age=-60)["status"], "invalid")
